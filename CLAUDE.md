@@ -68,6 +68,26 @@ There is no framework, so the plumbing Laravel normally provides is assembled by
 
 ## Commands
 
+### Quick start (from scratch)
+
+```bash
+composer install                 # 1. install the four Symfony packages
+cp .env.example .env             # 2. config — edit DB_* (database: istores) + API_TOKEN
+# 3. ensure MySQL is running and the `istores` database exists (Docker / DBngin / Herd)
+php bin/migrate.php --fresh      # 4. build schema from scratch (drops all tables, runs all migrations)
+php bin/seed.php                 # 5. (optional) load 100 sample products from DummyJSON
+# 6. serve: Laravel Herd auto-serves at http://istores.test (web root public/)
+#    or fallback: php -S localhost:8000 -t public
+curl -i http://istores.test/hello   # 7. verify → 200, body: hello world
+```
+
+**Migrate from fresh:** `php bin/migrate.php --fresh` — drops every table in
+`DB_DATABASE` (`istores`) then re-applies all migrations from `001`. Dev only;
+it prints which database it will wipe. Plain `php bin/migrate.php` applies only
+pending migrations (idempotent).
+
+### Reference
+
 - **Install deps:** `composer install`
 - **Config:** `cp .env.example .env` then edit (`DB_*` → database `istores`, `API_TOKEN`)
 - **Serve (Herd):** the developer uses **Laravel Herd** for local hosting — it auto-serves the project, web root `public/`, typically at `http://istores.test`. No manual server command needed.
