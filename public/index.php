@@ -17,6 +17,9 @@ use Symfony\Component\Routing\RequestContext;
 
 require __DIR__ . '/../vendor/autoload.php';
 
+/** @var \Symfony\Component\DependencyInjection\ContainerBuilder $container */
+$container = require __DIR__ . '/../src/container.php';
+
 /** @var \Symfony\Component\Routing\RouteCollection $routes */
 $routes = require __DIR__ . '/../src/routes.php';
 
@@ -34,8 +37,10 @@ try {
     // including our "_controller" entry. Throws if nothing matches.
     $parameters = $matcher->match($request->getPathInfo());
 
+    // Resolve the handler from the DI container (so it gets its dependencies
+    // injected) instead of constructing it directly.
     [$class, $method] = $parameters['_controller'];
-    $controller = new $class();
+    $controller = $container->get($class);
 
     $response = $controller->$method($request);
 } catch (ResourceNotFoundException) {

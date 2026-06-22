@@ -59,12 +59,44 @@ Mapping: `title`→`name`, `price`→`price_without_vat`, plus `description`,
 `brand` (falls back to `Unknown`), `category`. `vat_rate` defaults to `20.00`
 (DummyJSON has no VAT field). Re-runs skip products whose `name` already exists.
 
+## API
+
+### `GET /products`
+
+Paginated product list with filtering. Each item includes `priceWithVat`
+computed as `round(priceWithoutVat * (1 + vatRate/100), 2)`.
+
+Query params:
+
+| Param      | Default | Notes                                  |
+|------------|---------|----------------------------------------|
+| `page`     | 1       | 1-based; values < 1 fall back to 1     |
+| `perPage`  | 20      | clamped to 1..100                      |
+| `category` | —       | exact match filter                     |
+| `brand`    | —       | exact match filter (combines with `category`) |
+
+```bash
+curl http://istores.test/products?page=2&perPage=10&category=beauty
+```
+
+```json
+{
+  "data": [
+    { "id": 1, "name": "Essence Mascara Lash Princess", "description": "...",
+      "brand": "Essence", "category": "beauty",
+      "priceWithoutVat": 9.99, "vatRate": 20, "priceWithVat": 11.99 }
+  ],
+  "meta": { "page": 1, "perPage": 20, "total": 100, "totalPages": 5 }
+}
+```
+
 ## Verify
 
 ```bash
-curl -i http://istores.test/hello   # 200, body: hello world
-curl -i http://istores.test/nope    # 404
-# or, with php -S: localhost:8000/hello
+curl -i http://istores.test/hello       # 200, body: hello world
+curl -i http://istores.test/nope        # 404
+curl    http://istores.test/products    # paginated JSON
+# or, with php -S: localhost:8000/...
 ```
 
 ## Layout

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Controller\HelloController;
+use App\Controller\ProductController;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
 
@@ -16,6 +17,12 @@ $routes = new RouteCollection();
 $routes->add('hello', new Route(
     path: '/hello',
     defaults: ['_controller' => [HelloController::class, 'hello']],
+    methods: ['GET'],
+));
+
+$routes->add('products.list', new Route(
+    path: '/products',
+    defaults: ['_controller' => [ProductController::class, 'list']],
     methods: ['GET'],
 ));
 
