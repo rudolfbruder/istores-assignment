@@ -1,0 +1,71 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project status
+
+Greenfield. As of writing, the directory is empty — nothing has been built yet. This is an **interview take-home assignment for iStores** (a Slovak company; original task text is in Slovak). The developer is an experienced **Laravel** developer doing this in plain PHP for the first time, so explain Symfony-package / framework-less idioms when they come up.
+
+The plan is to drive the build with **OpenSpec** (spec-driven workflow). Expect a restart after OpenSpec is installed.
+
+## The assignment (source of truth)
+
+Build an **HTTP REST API for product management**.
+
+### Product attributes (`*` = required, must be enforced)
+- `name`* — required **and unique**
+- `description`
+- `brand`*
+- `category`*
+- `priceWithoutVat`* (cena bez DPH)
+- `vatRate`* (DPH sadzba)
+
+### Required endpoints
+1. **Create** product.
+2. **Update** product.
+3. **Delete** product.
+4. **List** products — with **pagination** and **filtering by category and brand**. Each item's response **must include the price *with* VAT** (computed from `priceWithoutVat` + `vatRate`).
+5. **Create a test product** — data source is either a local dataset or `https://dummyjson.com/docs/products` (single product). Source is chosen via a `source` GET parameter.
+
+### Auth
+- **Bearer token**, value set via application configuration. Reject requests whose token does not match the configured value.
+
+## Hard constraints (from the assignment — do not violate)
+
+- **PHP 8.4+**.
+- **No PHP framework** (no Laravel, no Symfony full-stack). Framework-less by design — they want to see understanding of the HTTP lifecycle, DI, routing, etc.
+- **Allowed Composer packages out of the box:** `symfony/http-foundation`, `symfony/dependency-injection`, `symfony/routing`, `symfony/http-client`. Any **additional** package must be **justified** — prefer standing on the four allowed packages + PHP stdlib before reaching for anything else.
+- **Database:** MySQL, MariaDB, or PostgreSQL (pick one; use raw **PDO** — no ORM unless justified).
+- **Deliverable:** a **Git repository**.
+
+## Intended architecture (framework-less, Laravel-dev translation)
+
+There is no framework, so the plumbing Laravel normally provides is assembled by hand from the four Symfony components:
+
+| Concern | How | Laravel equivalent |
+|---|---|---|
+| Front controller | `public/index.php` — build container, match route, dispatch, send `Response` | `public/index.php` + kernel |
+| Routing | `symfony/routing` — map method+path → handler, extract `{id}` | `Route::post(...)` |
+| Request/Response | `symfony/http-foundation` — `Request`, `JsonResponse` | Laravel `Request` (extends this) |
+| DI container | `symfony/dependency-injection` — wire controllers → repositories → PDO | Service container |
+| Outgoing HTTP | `symfony/http-client` — fetch from dummyjson | `Http::get()` / Guzzle |
+| Persistence | raw **PDO** + hand-written SQL | Eloquent (absent) |
+| Validation | hand-rolled validator (required fields, unique `name`) | Form requests (absent) |
+| Auth | small middleware comparing Bearer token to config value | `auth` middleware (absent) |
+
+### Things to build by hand (no framework gives them)
+- **Validation layer** — required fields + unique `name` (unique enforced at DB level *and* validated for a clean error).
+- **Auth check** — Bearer token from `Authorization` header vs configured value.
+- **VAT computation** — `priceWithVat = priceWithoutVat * (1 + vatRate/100)` (confirm rate convention: percent vs fraction) — surface in list responses.
+- **Pagination + filtering** — translate query params into safe parameterized SQL.
+
+## Conventions to honor
+
+- Keep external dependencies to the four allowed packages; **document the reason** in the README/commit for any extra package added.
+- Use **parameterized PDO** statements everywhere (no string-interpolated SQL).
+- Config (Bearer token, DB DSN/credentials, etc.) via environment / config file, not hardcoded.
+- Result must be a clean Git repo — commit meaningfully.
+
+## Commands
+
+None yet — no `composer.json`, build, lint, or test setup exists. Update this section once the project is scaffolded (expected: `composer install`, a PHP dev server via `php -S`, and a test runner once chosen).
