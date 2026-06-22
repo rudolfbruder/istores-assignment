@@ -1,0 +1,22 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Controller\HelloController;
+use Symfony\Component\Routing\Route;
+use Symfony\Component\Routing\RouteCollection;
+
+/*
+ * Route table. In Laravel this is routes/api.php; here we build the
+ * RouteCollection by hand. Each Route's "_controller" default names the
+ * handler the front controller will call once a path matches.
+ */
+$routes = new RouteCollection();
+
+$routes->add('hello', new Route(
+    path: '/hello',
+    defaults: ['_controller' => [HelloController::class, 'hello']],
+    methods: ['GET'],
+));
+
+return $routes;

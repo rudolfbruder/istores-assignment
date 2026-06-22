@@ -68,4 +68,11 @@ There is no framework, so the plumbing Laravel normally provides is assembled by
 
 ## Commands
 
-None yet — no `composer.json`, build, lint, or test setup exists. Update this section once the project is scaffolded (expected: `composer install`, a PHP dev server via `php -S`, and a test runner once chosen).
+- **Install deps:** `composer install`
+- **Config:** `cp .env.example .env` then edit (`DB_*` → database `istores`, `API_TOKEN`)
+- **Serve (Herd):** the developer uses **Laravel Herd** for local hosting — it auto-serves the project, web root `public/`, typically at `http://istores.test`. No manual server command needed.
+- **Serve (fallback):** `php -S localhost:8000 -t public` (built-in dev server; single-threaded, dev only)
+- **Smoke test:** `curl -i http://istores.test/hello` (or `localhost:8000/hello`) → 200 `hello world`
+- **Tests:** none yet — runner TBD.
+
+Hosting: **Laravel Herd**. Front controller `public/index.php`; Herd points the site root at `public/`.
