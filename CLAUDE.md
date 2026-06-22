@@ -72,7 +72,11 @@ There is no framework, so the plumbing Laravel normally provides is assembled by
 - **Config:** `cp .env.example .env` then edit (`DB_*` → database `istores`, `API_TOKEN`)
 - **Serve (Herd):** the developer uses **Laravel Herd** for local hosting — it auto-serves the project, web root `public/`, typically at `http://istores.test`. No manual server command needed.
 - **Serve (fallback):** `php -S localhost:8000 -t public` (built-in dev server; single-threaded, dev only)
+- **Migrate:** `php bin/migrate.php` (apply pending) · `php bin/migrate.php --fresh` (drop all tables in `DB_DATABASE`, re-run from first — dev only)
+- **Seed:** `php bin/seed.php [N]` — import N (default 100) products from DummyJSON via `symfony/http-client` into `products` (run migrate first)
 - **Smoke test:** `curl -i http://istores.test/hello` (or `localhost:8000/hello`) → 200 `hello world`
 - **Tests:** none yet — runner TBD.
+
+Migrations: forward-only `.sql` in `migrations/`, tracked in a `migrations` table; runner `bin/migrate.php`. Schema: `products` table (assignment attrs, UNIQUE `name`, decimal money/rate). Config (`Config`, `Database`) reads `.env`.
 
 Hosting: **Laravel Herd**. Front controller `public/index.php`; Herd points the site root at `public/`.

@@ -31,6 +31,34 @@ php -S localhost:8000 -t public
 
 `public/` is the web root; `public/index.php` is the single front controller.
 
+## Database & migrations
+
+Needs a running MySQL database named `istores` (Docker / DBngin / Herd) with
+connection values set in `.env` (`DB_*`).
+
+```bash
+php bin/migrate.php           # apply pending migrations
+php bin/migrate.php --fresh   # drop ALL tables in DB_DATABASE, re-run from first (dev only)
+```
+
+Migrations are forward-only `.sql` files in `migrations/`, numbered so filename
+order is run order. Applied files are tracked in a `migrations` table, so
+re-running is a no-op. `--fresh` wipes only the configured `DB_DATABASE`.
+
+### Seed sample data
+
+Imports products from DummyJSON (`symfony/http-client`) into the `products`
+table. Run migrations first.
+
+```bash
+php bin/seed.php        # import 100 products (default)
+php bin/seed.php 50     # import 50
+```
+
+Mapping: `title`→`name`, `price`→`price_without_vat`, plus `description`,
+`brand` (falls back to `Unknown`), `category`. `vat_rate` defaults to `20.00`
+(DummyJSON has no VAT field). Re-runs skip products whose `name` already exists.
+
 ## Verify
 
 ```bash

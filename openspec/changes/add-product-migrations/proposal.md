@@ -15,6 +15,7 @@ The API needs a `products` table to persist against, but there is no database sc
 ### New Capabilities
 - `database-migrations`: A forward-only SQL migration system — numbered `.sql` files plus a PDO runner that tracks applied migrations — used to create and evolve the schema.
 - `product-schema`: The persisted shape of a product (the `products` table and its columns/constraints), including the UNIQUE `name` constraint.
+- `product-seeder`: A dev CLI (`bin/seed.php`) that fetches sample products from DummyJSON via `symfony/http-client`, maps them to the schema, and bulk-inserts ~100 rows for local testing.
 
 ### Modified Capabilities
 <!-- none -->
