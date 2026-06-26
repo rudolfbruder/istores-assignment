@@ -113,6 +113,50 @@ curl -H "Authorization: Bearer $API_TOKEN" \
 }
 ```
 
+### `POST /products` — create
+
+Body (JSON). Required: `name` (unique), `brand`, `category`, `priceWithoutVat`,
+`vatRate`. Optional: `description`.
+
+```bash
+curl -X POST -H "Authorization: Bearer $API_TOKEN" -H "Content-Type: application/json" \
+  -d '{"name":"Widget","brand":"Acme","category":"tools","priceWithoutVat":100,"vatRate":20}' \
+  http://istores.test/products
+# 201 Created, Location: /products/{id}, body = created product incl. priceWithVat
+```
+
+### `PUT /products/{id}` — update (full replace)
+
+Same body and rules as create (all required fields). Renaming a product to its
+own current name is allowed.
+
+```bash
+curl -X PUT -H "Authorization: Bearer $API_TOKEN" -H "Content-Type: application/json" \
+  -d '{"name":"Widget","brand":"Acme","category":"tools","priceWithoutVat":120,"vatRate":20}' \
+  http://istores.test/products/42
+# 200 OK, body = updated product
+```
+
+### `DELETE /products/{id}` — delete
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $API_TOKEN" http://istores.test/products/42
+# 204 No Content
+```
+
+### Status codes (writes)
+
+| Code | When |
+|------|------|
+| `201` | created |
+| `200` | updated |
+| `204` | deleted |
+| `400` | malformed JSON body |
+| `401` | missing/invalid Bearer token |
+| `404` | unknown id (update/delete) |
+| `409` | duplicate `name` |
+| `422` | validation failed — body `{error, details: {field: msg}}` |
+
 ## Verify
 
 ```bash

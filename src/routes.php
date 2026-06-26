@@ -28,4 +28,24 @@ $routes->add('products.list', new Route(
     methods: ['GET'],
 ));
 
+$routes->add('products.create', new Route(
+    path: '/products',
+    defaults: ['_controller' => [ProductController::class, 'create']],
+    methods: ['POST'],
+));
+
+$routes->add('products.update', new Route(
+    path: '/products/{id}',
+    defaults: ['_controller' => [ProductController::class, 'update']],
+    requirements: ['id' => '\d+'],
+    methods: ['PUT'],
+));
+
+$routes->add('products.delete', new Route(
+    path: '/products/{id}',
+    defaults: ['_controller' => [ProductController::class, 'delete']],
+    requirements: ['id' => '\d+'],
+    methods: ['DELETE'],
+));
+
 return $routes;

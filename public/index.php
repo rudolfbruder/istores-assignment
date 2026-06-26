@@ -57,7 +57,28 @@ try {
     [$class, $method] = $parameters['_controller'];
     $controller = $container->get($class);
 
-    $response = $controller->$method($request);
+    // Bind method arguments from the request + route placeholders. A Request
+    // type-hint receives the Request; any other parameter is filled by name
+    // from the matched route attributes (e.g. {id}), cast to its scalar type.
+    // This is the slice of Symfony's ArgumentResolver we need without pulling
+    // in http-kernel (outside the allowed packages).
+    $arguments = [];
+    foreach ((new ReflectionMethod($controller, $method))->getParameters() as $parameter) {
+        $type = $parameter->getType();
+        if ($type instanceof ReflectionNamedType && $type->getName() === Request::class) {
+            $arguments[] = $request;
+            continue;
+        }
+
+        $name = $parameter->getName();
+        $value = $parameters[$name] ?? null;
+        if ($value !== null && $type instanceof ReflectionNamedType && $type->getName() === 'int') {
+            $value = (int) $value;
+        }
+        $arguments[] = $value;
+    }
+
+    $response = $controller->$method(...$arguments);
 } catch (ResourceNotFoundException) {
     $response = new Response('Not Found', Response::HTTP_NOT_FOUND);
 } catch (MethodNotAllowedException) {

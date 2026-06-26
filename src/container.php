@@ -8,6 +8,8 @@ use App\Controller\ProductController;
 use App\Database;
 use App\Repository\ProductRepository;
 use App\Security\TokenAuthenticator;
+use App\Service\ProductService;
+use App\Validation\ProductValidator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Reference;
 
@@ -42,9 +44,21 @@ $container->register(TokenAuthenticator::class, TokenAuthenticator::class)
 $container->register(ProductRepository::class, ProductRepository::class)
     ->setArguments([new Reference(PDO::class)]);
 
+$container->register(ProductValidator::class, ProductValidator::class);
+
+// Write orchestration: validate -> unique name -> persist.
+$container->register(ProductService::class, ProductService::class)
+    ->setArguments([
+        new Reference(ProductRepository::class),
+        new Reference(ProductValidator::class),
+    ]);
+
 // Controllers. public() so they can be fetched with get() from the container.
 $container->register(ProductController::class, ProductController::class)
-    ->setArguments([new Reference(ProductRepository::class)])
+    ->setArguments([
+        new Reference(ProductRepository::class),
+        new Reference(ProductService::class),
+    ])
     ->setPublic(true);
 
 $container->register(HelloController::class, HelloController::class)

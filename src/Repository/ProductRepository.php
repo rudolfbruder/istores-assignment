@@ -47,6 +47,108 @@ final class ProductRepository
     }
 
     /**
+     * Fetch a single product row by id, or null if it does not exist.
+     *
+     * @return array<string,mixed>|null
+     */
+    public function find(int $id): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT id, name, description, brand, category, price_without_vat, vat_rate
+             FROM products WHERE id = :id'
+        );
+        $stmt->execute([':id' => $id]);
+        $row = $stmt->fetch();
+
+        return $row === false ? null : $row;
+    }
+
+    /**
+     * Whether a product with this name exists, optionally excluding one id
+     * (so a product can keep its own name on update).
+     */
+    public function nameExists(string $name, ?int $exceptId = null): bool
+    {
+        $sql = 'SELECT 1 FROM products WHERE name = :name';
+        $params = [':name' => $name];
+        if ($exceptId !== null) {
+            $sql .= ' AND id <> :id';
+            $params[':id'] = $exceptId;
+        }
+        $sql .= ' LIMIT 1';
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->fetchColumn() !== false;
+    }
+
+    /**
+     * Insert a product and return its new id. Expects normalized camelCase keys
+     * from the validator; maps them to snake_case columns here.
+     *
+     * @param array{name:string,description:?string,brand:string,category:string,priceWithoutVat:float,vatRate:float} $data
+     */
+    public function create(array $data): int
+    {
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO products (name, description, brand, category, price_without_vat, vat_rate)
+             VALUES (:name, :description, :brand, :category, :price_without_vat, :vat_rate)'
+        );
+        $stmt->execute($this->columns($data));
+
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    /**
+     * Full-replace an existing product. Returns whether a row matched the id.
+     *
+     * @param array{name:string,description:?string,brand:string,category:string,priceWithoutVat:float,vatRate:float} $data
+     */
+    public function update(int $id, array $data): bool
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE products
+             SET name = :name, description = :description, brand = :brand,
+                 category = :category, price_without_vat = :price_without_vat, vat_rate = :vat_rate
+             WHERE id = :id'
+        );
+        $stmt->execute($this->columns($data) + [':id' => $id]);
+
+        return $stmt->rowCount() > 0;
+    }
+
+    /**
+     * Delete a product. Returns whether a row was removed.
+     */
+    public function delete(int $id): bool
+    {
+        $stmt = $this->pdo->prepare('DELETE FROM products WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+
+        return $stmt->rowCount() > 0;
+    }
+
+    /**
+     * Map normalized camelCase data to the snake_case bound parameters shared by
+     * INSERT and UPDATE.
+     *
+     * @param array<string,mixed> $data
+     * @return array<string,mixed>
+     */
+    private function columns(array $data): array
+    {
+        return [
+            ':name'              => $data['name'],
+            ':description'       => $data['description'],
+            ':brand'            => $data['brand'],
+            ':category'         => $data['category'],
+            ':price_without_vat' => $data['priceWithoutVat'],
+            ':vat_rate'         => $data['vatRate'],
+        ];
+    }
+
+    /**
      * Build a shared WHERE clause from the present filters.
      *
      * @return array{0: string, 1: array<string,string>}
