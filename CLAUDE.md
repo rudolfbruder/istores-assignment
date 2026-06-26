@@ -95,7 +95,7 @@ pending migrations (idempotent).
 - **Migrate:** `php bin/migrate.php` (apply pending) · `php bin/migrate.php --fresh` (drop all tables in `DB_DATABASE`, re-run from first — dev only)
 - **Seed:** `php bin/seed.php [N]` — import N (default 100) products from DummyJSON via `symfony/http-client` into `products` (run migrate first)
 - **Smoke test:** `curl -i http://istores.test/hello` (or `localhost:8000/hello`) → 200 `hello world`
-- **Tests:** none yet — runner TBD.
+- **Tests:** `composer test` (or `vendor/bin/phpunit`). PHPUnit, dev-only. Unit tests in `tests/Unit/` cover the hand-rolled logic — VAT, validator, Bearer authenticator, test-product sources (DummyJSON mapping via `MockHttpClient`). No DB/network needed. Manual end-to-end checks live in `TESTING.md`.
 
 Migrations: forward-only `.sql` in `migrations/`, tracked in a `migrations` table; runner `bin/migrate.php`. Schema: `products` table (assignment attrs, UNIQUE `name`, decimal money/rate). Config: `.env` is loaded by **`symfony/dotenv`** at each entry point (`public/index.php`, `bin/*`); the DI container reads values with the **`%env(...)%`** processor (e.g. `%env(DB_HOST)%`, `%env(default::API_TOKEN)%`). `Database::connect()` takes explicit params (container passes `%env%`); `Database::fromEnv()` is the CLI convenience. The container is built per request and compiled with `compile(true)` so `%env%` placeholders resolve to real values. `symfony/dotenv` is the one package beyond the four allowed — justified as idiomatic env loading (replaces a naive hand parser); dev work only, focused, tiny.
 

@@ -183,12 +183,24 @@ curl -H "Authorization: Bearer $API_TOKEN" \
 # or, with php -S: localhost:8000/...
 ```
 
+## Tests
+
+```bash
+composer test          # or: vendor/bin/phpunit
+```
+
+PHPUnit (dev-only). Unit tests in `tests/Unit/` cover the hand-rolled logic with
+no DB or network: VAT computation, the validator, the Bearer authenticator, and
+the test-product sources (DummyJSON mapping is tested via `MockHttpClient`).
+End-to-end `curl` checks for every endpoint are in [`TESTING.md`](TESTING.md).
+
 ## Layout
 
 ```
 public/index.php          front controller (build Request -> match -> dispatch -> send)
 src/routes.php            RouteCollection (method+path -> _controller)
 src/Controller/           request handlers (plain classes, return a Response)
+tests/Unit/               PHPUnit unit tests (logic, no infra)
 ```
 
 ## Configuration

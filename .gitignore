@@ -1,3 +1,6 @@
 /vendor/
 .env
 .claude/
+
+# PHPUnit
+.phpunit.cache/
