@@ -1,76 +1,99 @@
 # iStores Product API
 
-Framework-less PHP 8.4 REST API for product management (interview take-home).
-Built on four Symfony components — `http-foundation`, `routing`,
-`dependency-injection`, `http-client` — plus raw PDO. No full-stack framework.
+A small **HTTP REST API for product management**, written in **PHP 8.4 without a
+framework**. It stands on four Symfony components — `http-foundation`,
+`routing`, `dependency-injection`, `http-client` — plus `symfony/dotenv` and raw
+**PDO**. No Laravel, no Symfony full-stack, no ORM.
+
+Features: create / update / delete / list products (pagination + filtering,
+price-with-VAT in responses), a "create test product" endpoint backed by a local
+dataset or DummyJSON, and Bearer-token authentication.
+
+---
 
 ## Requirements
 
-- PHP 8.4+
-- Composer
-- MySQL (via Docker) — for later changes; not needed for the hello route yet
+- **PHP 8.4+** with `pdo_mysql` (`php -v`, `php -m | grep pdo_mysql`)
+- **Composer**
+- **MySQL 8 / MariaDB** (any way you like — Docker shown below)
+- `curl` (to try the API)
 
-## Setup
+---
+
+## Quick start
+
+From a clone of this repo:
 
 ```bash
+# 1. Install dependencies (the Symfony components + PDO are all you need)
 composer install
-cp .env.example .env   # then edit values
+
+# 2. Create your config from the template
+cp .env.example .env
 ```
 
-## Run
+### 2a. Start a database
 
-Hosted with **Laravel Herd** — it auto-serves the project at
-`http://istores.test` with the web root set to `public/`. Nothing to start
-manually.
+Any MySQL works. The fastest reproducible option is Docker:
 
-Fallback without Herd (built-in dev server, single-threaded, dev only):
+```bash
+docker run --name istores-db -e MYSQL_ALLOW_EMPTY_PASSWORD=yes \
+  -e MYSQL_DATABASE=istores -p 3306:3306 -d mysql:8
+```
+
+This matches the defaults already in `.env.example`
+(`DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_DATABASE=istores`, `DB_USERNAME=root`,
+empty password). If you use a different DB, edit `.env` accordingly.
+
+### 2b. Set your API token
+
+Open `.env` and set `API_TOKEN` to any secret string — this is the Bearer token
+clients must send:
+
+```dotenv
+API_TOKEN=local-dev-secret-token
+```
+
+> If `API_TOKEN` is empty or missing, the API **rejects every request** (fails
+> closed). Set it before you start.
+
+### 3. Build the schema and (optionally) load sample data
+
+```bash
+php bin/migrate.php --fresh   # create the products table from scratch
+php bin/seed.php              # OPTIONAL: import ~100 products from DummyJSON
+```
+
+### 4. Serve
 
 ```bash
 php -S localhost:8000 -t public
 ```
 
-`public/` is the web root; `public/index.php` is the single front controller.
+The base URL is now `http://localhost:8000`. (Using **Laravel Herd**? It
+auto-serves at `http://istores.test` with web root `public/` — skip this step
+and use that URL instead.)
 
-## Database & migrations
-
-Needs a running MySQL database named `istores` (Docker / DBngin / Herd) with
-connection values set in `.env` (`DB_*`).
-
-```bash
-php bin/migrate.php           # apply pending migrations
-php bin/migrate.php --fresh   # drop ALL tables in DB_DATABASE, re-run from first (dev only)
-```
-
-Migrations are forward-only `.sql` files in `migrations/`, numbered so filename
-order is run order. Applied files are tracked in a `migrations` table, so
-re-running is a no-op. `--fresh` wipes only the configured `DB_DATABASE`.
-
-### Seed sample data
-
-Imports products from DummyJSON (`symfony/http-client`) into the `products`
-table. Run migrations first.
+### 5. Smoke test
 
 ```bash
-php bin/seed.php        # import 100 products (default)
-php bin/seed.php 50     # import 50
+curl -i http://localhost:8000/hello     # -> 200, body: hello world  (public, no token)
 ```
 
-Mapping: `title`→`name`, `price`→`price_without_vat`, plus `description`,
-`brand` (falls back to `Unknown`), `category`. `vat_rate` defaults to `20.00`
-(DummyJSON has no VAT field). Re-runs skip products whose `name` already exists.
+---
 
-## API
+## Using the API
 
-### Authentication
-
-All endpoints except `GET /hello` require a Bearer token. Send the configured
-`API_TOKEN` (see `.env`) in the `Authorization` header:
+Every endpoint **except `GET /hello`** requires the Bearer token. Export your
+base URL and token once so the examples below are copy-pasteable:
 
 ```bash
-curl -H "Authorization: Bearer $API_TOKEN" http://istores.test/products
+export BASE=http://localhost:8000          # or http://istores.test for Herd
+export TOKEN=local-dev-secret-token        # must equal API_TOKEN in .env
 ```
 
-A missing, malformed, or wrong token returns `401`:
+Send it as `Authorization: Bearer <token>`. A missing / wrong / malformed token
+returns `401`:
 
 ```
 HTTP/1.1 401 Unauthorized
@@ -80,146 +103,179 @@ Content-Type: application/json
 {"error":"Unauthorized"}
 ```
 
-The token is compared in constant time (`hash_equals`). If `API_TOKEN` is unset
-or empty the API fails closed — every protected request is rejected.
+### Endpoints at a glance
 
-### `GET /products`
+| Method & path | Purpose |
+|---|---|
+| `GET /products` | List with pagination + filtering (includes `priceWithVat`) |
+| `POST /products` | Create a product |
+| `PUT /products/{id}` | Update a product (full replace) |
+| `DELETE /products/{id}` | Delete a product |
+| `POST /products/test?source=local\|dummyjson` | Create a test product from a data source |
 
-Paginated product list with filtering. Each item includes `priceWithVat`
-computed as `round(priceWithoutVat * (1 + vatRate/100), 2)`.
+Product fields — required: `name` (**unique**), `brand`, `category`,
+`priceWithoutVat`, `vatRate`. Optional: `description`.
+`priceWithVat = round(priceWithoutVat * (1 + vatRate / 100), 2)` (VAT rate is a
+percent, e.g. `20`).
 
-Query params:
+---
 
-| Param      | Default | Notes                                  |
-|------------|---------|----------------------------------------|
-| `page`     | 1       | 1-based; values < 1 fall back to 1     |
-| `perPage`  | 20      | clamped to 1..100                      |
-| `category` | —       | exact match filter                     |
-| `brand`    | —       | exact match filter (combines with `category`) |
+## Reproducible CRUD walkthrough
+
+Run these in order — each step is a complete `curl` command.
+
+**1. Create a product** → `201 Created`, with a `Location` header and the created
+body (note the `priceWithVat`):
 
 ```bash
-curl -H "Authorization: Bearer $API_TOKEN" \
-  "http://istores.test/products?page=2&perPage=10&category=beauty"
+curl -i -X POST "$BASE/products" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{
+    "name": "Walkthrough Widget",
+    "description": "Created from the README",
+    "brand": "Acme",
+    "category": "tools",
+    "priceWithoutVat": 100,
+    "vatRate": 20
+  }'
 ```
+
+**2. List products** (the new one is in `data`); try pagination + filters:
+
+```bash
+curl -s "$BASE/products?page=1&perPage=10&category=tools" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+Response shape:
 
 ```json
 {
   "data": [
-    { "id": 1, "name": "Essence Mascara Lash Princess", "description": "...",
-      "brand": "Essence", "category": "beauty",
-      "priceWithoutVat": 9.99, "vatRate": 20, "priceWithVat": 11.99 }
+    { "id": 1, "name": "Walkthrough Widget", "description": "Created from the README",
+      "brand": "Acme", "category": "tools",
+      "priceWithoutVat": 100, "vatRate": 20, "priceWithVat": 120 }
   ],
-  "meta": { "page": 1, "perPage": 20, "total": 100, "totalPages": 5 }
+  "meta": { "page": 1, "perPage": 10, "total": 1, "totalPages": 1 }
 }
 ```
 
-### `POST /products` — create
+List query params: `page` (default 1), `perPage` (default 20, clamped 1–100),
+`category`, `brand` (exact match; combine to AND them).
 
-Body (JSON). Required: `name` (unique), `brand`, `category`, `priceWithoutVat`,
-`vatRate`. Optional: `description`.
-
-```bash
-curl -X POST -H "Authorization: Bearer $API_TOKEN" -H "Content-Type: application/json" \
-  -d '{"name":"Widget","brand":"Acme","category":"tools","priceWithoutVat":100,"vatRate":20}' \
-  http://istores.test/products
-# 201 Created, Location: /products/{id}, body = created product incl. priceWithVat
-```
-
-### `PUT /products/{id}` — update (full replace)
-
-Same body and rules as create (all required fields). Renaming a product to its
-own current name is allowed.
+**3. Update it** (full replace — send all required fields). Use the `id` from
+step 1; here we assume `1`:
 
 ```bash
-curl -X PUT -H "Authorization: Bearer $API_TOKEN" -H "Content-Type: application/json" \
-  -d '{"name":"Widget","brand":"Acme","category":"tools","priceWithoutVat":120,"vatRate":20}' \
-  http://istores.test/products/42
-# 200 OK, body = updated product
+curl -i -X PUT "$BASE/products/1" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{
+    "name": "Walkthrough Widget",
+    "brand": "Acme",
+    "category": "tools",
+    "priceWithoutVat": 150,
+    "vatRate": 20
+  }'
+# -> 200 OK, body shows priceWithVat now 180
 ```
 
-### `DELETE /products/{id}` — delete
+**4. Delete it**:
 
 ```bash
-curl -X DELETE -H "Authorization: Bearer $API_TOKEN" http://istores.test/products/42
-# 204 No Content
+curl -i -X DELETE "$BASE/products/1" -H "Authorization: Bearer $TOKEN"
+# -> 204 No Content
 ```
 
-### `POST /products/test?source=…` — create a test product
-
-Creates one product from a chosen data source. `source` is a query parameter:
-`local` (bundled dataset, offline — default) or `dummyjson` (one product
-fetched from DummyJSON via `symfony/http-client`). A unique suffix is appended
-to the name so repeated calls always succeed.
+**5. Create a test product** (no body — data comes from the chosen `source`):
 
 ```bash
-curl -X POST -H "Authorization: Bearer $API_TOKEN" \
-  "http://istores.test/products/test?source=local"      # 201, offline
-curl -X POST -H "Authorization: Bearer $API_TOKEN" \
-  "http://istores.test/products/test?source=dummyjson"  # 201, from DummyJSON
-# unknown source -> 400; DummyJSON unreachable -> 502
+curl -i -X POST "$BASE/products/test?source=local"      -H "Authorization: Bearer $TOKEN"
+curl -i -X POST "$BASE/products/test?source=dummyjson"  -H "Authorization: Bearer $TOKEN"
 ```
 
-### Status codes (writes)
+`source=local` uses a bundled dataset (works offline; the default if `source` is
+omitted). `source=dummyjson` fetches one product from DummyJSON. A unique suffix
+is added to the name, so you can run these repeatedly. Unknown `source` → `400`;
+DummyJSON unreachable → `502`.
 
-| Code | When |
-|------|------|
-| `201` | created |
-| `200` | updated |
-| `204` | deleted |
-| `400` | malformed JSON body |
-| `401` | missing/invalid Bearer token |
-| `404` | unknown id (update/delete) |
-| `409` | duplicate `name` |
-| `422` | validation failed — body `{error, details: {field: msg}}` |
-
-## Verify
+### Error responses you can trigger
 
 ```bash
-curl -i http://istores.test/hello       # 200, body: hello world (public)
-curl -i http://istores.test/nope        # 404
-curl -i http://istores.test/products    # 401 (no token)
-curl -H "Authorization: Bearer $API_TOKEN" \
-     http://istores.test/products       # 200, paginated JSON
-# or, with php -S: localhost:8000/...
+# Missing required field -> 422 with per-field details
+curl -s -X POST "$BASE/products" -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{"name":"X","category":"c","priceWithoutVat":1,"vatRate":1}'
+# {"error":"Validation failed","details":{"brand":"brand is required"}}
+
+# Duplicate name -> 409   |   Malformed JSON -> 400   |   No token -> 401
+# Unknown id on PUT/DELETE -> 404
 ```
 
-## Tests
+| Code | Meaning |
+|------|---------|
+| `200` | OK (list, update) |
+| `201` | Created (`Location` header set) |
+| `204` | Deleted (no body) |
+| `400` | Malformed JSON body / unknown `source` |
+| `401` | Missing or invalid Bearer token |
+| `404` | Unknown route or product id |
+| `409` | Duplicate `name` |
+| `422` | Validation failed — `{error, details: {field: message}}` |
+| `502` | Remote source (DummyJSON) fetch failed |
+
+A full per-endpoint test script (success **and** error cases) is in
+[`TESTING.md`](TESTING.md).
+
+---
+
+## Running the tests
 
 ```bash
-composer test          # or: vendor/bin/phpunit
+composer test        # or: vendor/bin/phpunit
 ```
 
-PHPUnit (dev-only). Unit tests in `tests/Unit/` cover the hand-rolled logic with
-no DB or network: VAT computation, the validator, the Bearer authenticator, and
-the test-product sources (DummyJSON mapping is tested via `MockHttpClient`).
-End-to-end `curl` checks for every endpoint are in [`TESTING.md`](TESTING.md).
+PHPUnit (dev-only dependency). Unit tests in `tests/Unit/` cover the hand-rolled
+logic with **no database or network** required: VAT computation, the validator,
+the Bearer authenticator, and the test-product sources (DummyJSON mapping is
+tested via Symfony's `MockHttpClient`). Expect `OK (33 tests)`.
 
-## Layout
+---
+
+## Database & migrations
+
+```bash
+php bin/migrate.php           # apply pending migrations (idempotent)
+php bin/migrate.php --fresh   # drop ALL tables in DB_DATABASE, re-run from first (dev only)
+php bin/seed.php [N]          # import N products from DummyJSON (default 100)
+```
+
+Migrations are forward-only `.sql` files in `migrations/`, numbered so filename
+order is run order, tracked in a `migrations` table (re-running is a no-op).
+
+---
+
+## How it fits together
 
 ```
-public/index.php          front controller (build Request -> match -> dispatch -> send)
-src/routes.php            RouteCollection (method+path -> _controller)
-src/Controller/           request handlers (plain classes, return a Response)
-tests/Unit/               PHPUnit unit tests (logic, no infra)
+public/index.php     front controller: load .env -> build container -> match route
+                     -> authenticate -> dispatch -> send Response
+src/routes.php       RouteCollection (method + path -> controller)
+src/Controller/      thin controllers: parse request, delegate, shape JSON
+src/Service/         ProductService: validate -> unique-name -> persist
+src/Validation/      hand-rolled ProductValidator
+src/Repository/      raw parameterized PDO (no ORM)
+src/Security/        TokenAuthenticator (constant-time Bearer check)
+src/TestProduct/     local + DummyJSON sources for the test-product endpoint
+tests/Unit/          PHPUnit unit tests
 ```
 
-## Configuration
+### Configuration & dependencies
 
-Config comes from `.env` (gitignored). See `.env.example` for keys:
-database connection (`DB_*`, database `istores`) and the API Bearer token
-(`API_TOKEN`) enforced on all endpoints except `GET /hello`.
+Config is read from `.env` (gitignored; see `.env.example`). `symfony/dotenv`
+loads it at each entry point and the DI container reads values via the
+`%env(...)%` processor — no hand-rolled config object.
 
-`.env` is loaded by **`symfony/dotenv`** at each entry point; the DI container
-reads the values with the `%env(...)%` processor (e.g. `%env(DB_HOST)%`,
-`%env(default::API_TOKEN)%`). No hand-rolled config object.
-
-### Dependencies
-
-Runtime packages are the four allowed by the assignment —
-`symfony/http-foundation`, `symfony/dependency-injection`, `symfony/routing`,
-`symfony/http-client` — plus one extra:
-
-- **`symfony/dotenv`** — idiomatic `.env` loading. Justified: replaces a naive
-  hand-written parser, is small and focused, and pairs with the DI `%env()%`
-  processor (which is part of the already-allowed dependency-injection
-  component). Persistence is raw **PDO**, no ORM.
+Runtime packages are the four allowed by the assignment
+(`symfony/http-foundation`, `symfony/dependency-injection`, `symfony/routing`,
+`symfony/http-client`) plus **`symfony/dotenv`** (idiomatic `.env` loading,
+replaces a naive parser). Persistence is raw **PDO**. `phpunit/phpunit` is a
+dev-only dependency.
