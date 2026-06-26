@@ -144,6 +144,21 @@ curl -X DELETE -H "Authorization: Bearer $API_TOKEN" http://istores.test/product
 # 204 No Content
 ```
 
+### `POST /products/test?source=…` — create a test product
+
+Creates one product from a chosen data source. `source` is a query parameter:
+`local` (bundled dataset, offline — default) or `dummyjson` (one product
+fetched from DummyJSON via `symfony/http-client`). A unique suffix is appended
+to the name so repeated calls always succeed.
+
+```bash
+curl -X POST -H "Authorization: Bearer $API_TOKEN" \
+  "http://istores.test/products/test?source=local"      # 201, offline
+curl -X POST -H "Authorization: Bearer $API_TOKEN" \
+  "http://istores.test/products/test?source=dummyjson"  # 201, from DummyJSON
+# unknown source -> 400; DummyJSON unreachable -> 502
+```
+
 ### Status codes (writes)
 
 | Code | When |

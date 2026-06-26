@@ -10,10 +10,13 @@ use App\Exception\ValidationException;
 use App\Repository\ProductRepository;
 use App\Service\ProductService;
 use App\Support\Vat;
+use App\TestProduct\TestProductSourceResolver;
+use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\Exception\JsonException;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientExceptionInterface;
 
 /*
  * Product endpoints. Reads go straight to the repository; writes go through the
@@ -29,7 +32,34 @@ final class ProductController
     public function __construct(
         private readonly ProductRepository $products,
         private readonly ProductService $service,
+        private readonly TestProductSourceResolver $sources,
     ) {
+    }
+
+    public function createTest(Request $request): JsonResponse
+    {
+        $source = (string) $request->query->get('source', 'local');
+
+        try {
+            $attributes = $this->sources->resolve($source)->fetch();
+        } catch (InvalidArgumentException $e) {
+            return $this->error($e->getMessage(), Response::HTTP_BAD_REQUEST);
+        } catch (HttpClientExceptionInterface) {
+            return $this->error('Failed to fetch product from remote source', Response::HTTP_BAD_GATEWAY);
+        }
+
+        try {
+            $product = $this->service->create($attributes);
+        } catch (ValidationException $e) {
+            return $this->validationError($e);
+        } catch (DuplicateNameException $e) {
+            return $this->error($e->getMessage(), Response::HTTP_CONFLICT);
+        }
+
+        $response = new JsonResponse($this->present($product), Response::HTTP_CREATED);
+        $response->headers->set('Location', '/products/' . $product['id']);
+
+        return $response;
     }
 
     public function create(Request $request): JsonResponse

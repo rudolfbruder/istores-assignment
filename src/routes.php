@@ -34,6 +34,14 @@ $routes->add('products.create', new Route(
     methods: ['POST'],
 ));
 
+// Test-product creation. Distinct path from /products/{id} ({id} is \d+),
+// so 'test' never matches the update/delete routes.
+$routes->add('products.test', new Route(
+    path: '/products/test',
+    defaults: ['_controller' => [ProductController::class, 'createTest']],
+    methods: ['POST'],
+));
+
 $routes->add('products.update', new Route(
     path: '/products/{id}',
     defaults: ['_controller' => [ProductController::class, 'update']],

@@ -9,9 +9,14 @@ use App\Database;
 use App\Repository\ProductRepository;
 use App\Security\TokenAuthenticator;
 use App\Service\ProductService;
+use App\TestProduct\DummyJsonTestProductSource;
+use App\TestProduct\LocalTestProductSource;
+use App\TestProduct\TestProductSourceResolver;
 use App\Validation\ProductValidator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\HttpClient\HttpClient;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /*
  * DI container. The scaffold deferred this until a real service graph existed;
@@ -53,11 +58,30 @@ $container->register(ProductService::class, ProductService::class)
         new Reference(ProductValidator::class),
     ]);
 
+// Shared HTTP client (symfony/http-client). Lazy — opens no connection unless
+// the DummyJSON source is actually used.
+$container->register(HttpClientInterface::class, HttpClientInterface::class)
+    ->setFactory([HttpClient::class, 'create']);
+
+// Test-product sources + resolver (source=local | source=dummyjson).
+$container->register(LocalTestProductSource::class, LocalTestProductSource::class)
+    ->setArguments([$root . '/resources/local-products.php']);
+
+$container->register(DummyJsonTestProductSource::class, DummyJsonTestProductSource::class)
+    ->setArguments([new Reference(HttpClientInterface::class)]);
+
+$container->register(TestProductSourceResolver::class, TestProductSourceResolver::class)
+    ->setArguments([
+        new Reference(LocalTestProductSource::class),
+        new Reference(DummyJsonTestProductSource::class),
+    ]);
+
 // Controllers. public() so they can be fetched with get() from the container.
 $container->register(ProductController::class, ProductController::class)
     ->setArguments([
         new Reference(ProductRepository::class),
         new Reference(ProductService::class),
+        new Reference(TestProductSourceResolver::class),
     ])
     ->setPublic(true);
 
