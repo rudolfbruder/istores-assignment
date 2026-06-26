@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Security\TokenAuthenticator;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Exception\MethodNotAllowedException;
@@ -36,6 +38,19 @@ try {
     // match() returns the route's defaults merged with any {placeholders},
     // including our "_controller" entry. Throws if nothing matches.
     $parameters = $matcher->match($request->getPathInfo());
+
+    // Authenticate before dispatch. Routes are protected by default; a route
+    // opts out with `_public => true`. Running after match() means an unknown
+    // path still 404s (handled below) rather than leaking behind a 401.
+    if (($parameters['_public'] ?? false) !== true
+        && !$container->get(TokenAuthenticator::class)->isValid($request)
+    ) {
+        $response = new JsonResponse(['error' => 'Unauthorized'], Response::HTTP_UNAUTHORIZED);
+        $response->headers->set('WWW-Authenticate', 'Bearer');
+        $response->send();
+
+        return;
+    }
 
     // Resolve the handler from the DI container (so it gets its dependencies
     // injected) instead of constructing it directly.

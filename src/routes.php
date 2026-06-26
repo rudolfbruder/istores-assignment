@@ -16,7 +16,9 @@ $routes = new RouteCollection();
 
 $routes->add('hello', new Route(
     path: '/hello',
-    defaults: ['_controller' => [HelloController::class, 'hello']],
+    // _public opts this route out of Bearer auth (smoke test). Every other
+    // route omits the flag and is therefore protected by default.
+    defaults: ['_controller' => [HelloController::class, 'hello'], '_public' => true],
     methods: ['GET'],
 ));
 

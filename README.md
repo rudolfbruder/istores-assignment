@@ -61,6 +61,28 @@ Mapping: `title`→`name`, `price`→`price_without_vat`, plus `description`,
 
 ## API
 
+### Authentication
+
+All endpoints except `GET /hello` require a Bearer token. Send the configured
+`API_TOKEN` (see `.env`) in the `Authorization` header:
+
+```bash
+curl -H "Authorization: Bearer $API_TOKEN" http://istores.test/products
+```
+
+A missing, malformed, or wrong token returns `401`:
+
+```
+HTTP/1.1 401 Unauthorized
+WWW-Authenticate: Bearer
+Content-Type: application/json
+
+{"error":"Unauthorized"}
+```
+
+The token is compared in constant time (`hash_equals`). If `API_TOKEN` is unset
+or empty the API fails closed — every protected request is rejected.
+
 ### `GET /products`
 
 Paginated product list with filtering. Each item includes `priceWithVat`
@@ -76,7 +98,8 @@ Query params:
 | `brand`    | —       | exact match filter (combines with `category`) |
 
 ```bash
-curl http://istores.test/products?page=2&perPage=10&category=beauty
+curl -H "Authorization: Bearer $API_TOKEN" \
+  "http://istores.test/products?page=2&perPage=10&category=beauty"
 ```
 
 ```json
@@ -93,9 +116,11 @@ curl http://istores.test/products?page=2&perPage=10&category=beauty
 ## Verify
 
 ```bash
-curl -i http://istores.test/hello       # 200, body: hello world
+curl -i http://istores.test/hello       # 200, body: hello world (public)
 curl -i http://istores.test/nope        # 404
-curl    http://istores.test/products    # paginated JSON
+curl -i http://istores.test/products    # 401 (no token)
+curl -H "Authorization: Bearer $API_TOKEN" \
+     http://istores.test/products       # 200, paginated JSON
 # or, with php -S: localhost:8000/...
 ```
 
@@ -111,4 +136,4 @@ src/Controller/           request handlers (plain classes, return a Response)
 
 Config comes from `.env` (gitignored). See `.env.example` for keys:
 database connection (`DB_*`, database `istores`) and the API Bearer token
-(`API_TOKEN`). These are wired in later changes.
+(`API_TOKEN`) enforced on all endpoints except `GET /hello`.
