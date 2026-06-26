@@ -3,9 +3,9 @@
 
 declare(strict_types=1);
 
-use App\Config;
 use App\Database;
 use App\Migrator;
+use Symfony\Component\Dotenv\Dotenv;
 
 /*
  * CLI entry point for migrations. Lives in bin/ (not public/, not autoloaded
@@ -20,11 +20,13 @@ require __DIR__ . '/../vendor/autoload.php';
 $root = dirname(__DIR__);
 $fresh = in_array('--fresh', array_slice($argv, 1), true);
 
-$config = Config::fromEnvFile($root . '/.env');
-$database = $config->get('DB_DATABASE', '');
+if (is_file($root . '/.env')) {
+    (new Dotenv())->usePutenv()->load($root . '/.env');
+}
+$database = (string) (getenv('DB_DATABASE') ?: '');
 
 try {
-    $pdo = Database::connect($config);
+    $pdo = Database::fromEnv();
 } catch (Throwable $e) {
     fwrite(STDERR, "Database connection failed: {$e->getMessage()}\n");
     exit(1);

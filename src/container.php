@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Config;
 use App\Controller\HelloController;
 use App\Controller\ProductController;
 use App\Database;
@@ -31,19 +30,27 @@ $root = dirname(__DIR__);
 
 $container = new ContainerBuilder();
 
-// Read .env once and reuse the Config for everything that needs it (PDO + auth).
-$config = Config::fromEnvFile($root . '/.env');
+// Config comes from environment variables (loaded from .env by symfony/dotenv
+// in the entry point). The container reads them with the %env(...)% processor
+// — the idiomatic Symfony way, no hand-rolled config object.
 
-// Shared PDO, built lazily from .env via a factory. Symfony services are
-// shared (one instance) by default — same as a singleton binding.
+// Shared PDO, built lazily via a factory. Symfony services are shared (one
+// instance) by default — same as a singleton binding.
 $container->register(PDO::class, PDO::class)
     ->setFactory([Database::class, 'connect'])
-    ->setArguments([$config]);
+    ->setArguments([
+        '%env(DB_HOST)%',
+        '%env(DB_PORT)%',
+        '%env(DB_DATABASE)%',
+        '%env(DB_USERNAME)%',
+        '%env(DB_PASSWORD)%',
+    ]);
 
-// Bearer-token authenticator. Token comes from config (API_TOKEN), never
-// hardcoded. public() so the front controller can fetch it before dispatch.
+// Bearer-token authenticator. Token comes from env (API_TOKEN), never
+// hardcoded. default:: yields null when API_TOKEN is unset, so the
+// authenticator fails closed. public() so the front controller can fetch it.
 $container->register(TokenAuthenticator::class, TokenAuthenticator::class)
-    ->setArguments([$config->get('API_TOKEN')])
+    ->setArguments(['%env(default::API_TOKEN)%'])
     ->setPublic(true);
 
 $container->register(ProductRepository::class, ProductRepository::class)
@@ -88,6 +95,10 @@ $container->register(ProductController::class, ProductController::class)
 $container->register(HelloController::class, HelloController::class)
     ->setPublic(true);
 
-$container->compile();
+// compile(true) resolves %env(...)% placeholders to their real values now
+// (env already loaded by the entry point). Without it, a ContainerBuilder used
+// directly — not dumped to a cached class — would hand services the raw env
+// placeholder strings instead of the values.
+$container->compile(true);
 
 return $container;

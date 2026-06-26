@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Security\TokenAuthenticator;
+use Symfony\Component\Dotenv\Dotenv;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -18,6 +19,13 @@ use Symfony\Component\Routing\RequestContext;
  */
 
 require __DIR__ . '/../vendor/autoload.php';
+
+// Load .env into the environment so the container's %env(...)% args resolve.
+// usePutenv() keeps getenv() working too (used by the CLI Database::fromEnv()).
+$dotenvFile = __DIR__ . '/../.env';
+if (is_file($dotenvFile)) {
+    (new Dotenv())->usePutenv()->load($dotenvFile);
+}
 
 /** @var \Symfony\Component\DependencyInjection\ContainerBuilder $container */
 $container = require __DIR__ . '/../src/container.php';

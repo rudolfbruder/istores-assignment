@@ -196,3 +196,18 @@ src/Controller/           request handlers (plain classes, return a Response)
 Config comes from `.env` (gitignored). See `.env.example` for keys:
 database connection (`DB_*`, database `istores`) and the API Bearer token
 (`API_TOKEN`) enforced on all endpoints except `GET /hello`.
+
+`.env` is loaded by **`symfony/dotenv`** at each entry point; the DI container
+reads the values with the `%env(...)%` processor (e.g. `%env(DB_HOST)%`,
+`%env(default::API_TOKEN)%`). No hand-rolled config object.
+
+### Dependencies
+
+Runtime packages are the four allowed by the assignment —
+`symfony/http-foundation`, `symfony/dependency-injection`, `symfony/routing`,
+`symfony/http-client` — plus one extra:
+
+- **`symfony/dotenv`** — idiomatic `.env` loading. Justified: replaces a naive
+  hand-written parser, is small and focused, and pairs with the DI `%env()%`
+  processor (which is part of the already-allowed dependency-injection
+  component). Persistence is raw **PDO**, no ORM.

@@ -97,6 +97,6 @@ pending migrations (idempotent).
 - **Smoke test:** `curl -i http://istores.test/hello` (or `localhost:8000/hello`) → 200 `hello world`
 - **Tests:** none yet — runner TBD.
 
-Migrations: forward-only `.sql` in `migrations/`, tracked in a `migrations` table; runner `bin/migrate.php`. Schema: `products` table (assignment attrs, UNIQUE `name`, decimal money/rate). Config (`Config`, `Database`) reads `.env`.
+Migrations: forward-only `.sql` in `migrations/`, tracked in a `migrations` table; runner `bin/migrate.php`. Schema: `products` table (assignment attrs, UNIQUE `name`, decimal money/rate). Config: `.env` is loaded by **`symfony/dotenv`** at each entry point (`public/index.php`, `bin/*`); the DI container reads values with the **`%env(...)%`** processor (e.g. `%env(DB_HOST)%`, `%env(default::API_TOKEN)%`). `Database::connect()` takes explicit params (container passes `%env%`); `Database::fromEnv()` is the CLI convenience. The container is built per request and compiled with `compile(true)` so `%env%` placeholders resolve to real values. `symfony/dotenv` is the one package beyond the four allowed — justified as idiomatic env loading (replaces a naive hand parser); dev work only, focused, tiny.
 
 Hosting: **Laravel Herd**. Front controller `public/index.php`; Herd points the site root at `public/`.

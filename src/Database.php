@@ -7,26 +7,42 @@ namespace App;
 use PDO;
 
 /*
- * Builds a PDO connection from Config. No ORM — raw PDO is the assignment's
- * persistence layer. Later changes (repositories) receive this PDO instance.
+ * Builds a PDO connection. No ORM — raw PDO is the assignment's persistence
+ * layer. The request path wires this via the DI container using %env(...)%
+ * arguments; the CLI scripts use fromEnv() after loading .env with
+ * symfony/dotenv.
  */
 final class Database
 {
-    public static function connect(Config $config): PDO
-    {
-        $host = $config->get('DB_HOST', '127.0.0.1');
-        $port = $config->get('DB_PORT', '3306');
-        $name = $config->get('DB_DATABASE', '');
-        $user = $config->get('DB_USERNAME', 'root');
-        $pass = $config->get('DB_PASSWORD', '');
+    public static function connect(
+        string $host,
+        string $port,
+        string $database,
+        string $username,
+        string $password,
+    ): PDO {
+        $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', $host, $port, $database);
 
-        $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', $host, $port, $name);
-
-        return new PDO($dsn, $user, $pass, [
+        return new PDO($dsn, $username, $password, [
             PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             // Use real server-side prepared statements, not driver emulation.
             PDO::ATTR_EMULATE_PREPARES   => false,
         ]);
+    }
+
+    /**
+     * Convenience for CLI entry points: read DB_* from the environment
+     * (populated by symfony/dotenv) and connect.
+     */
+    public static function fromEnv(): PDO
+    {
+        return self::connect(
+            (string) (getenv('DB_HOST') ?: '127.0.0.1'),
+            (string) (getenv('DB_PORT') ?: '3306'),
+            (string) (getenv('DB_DATABASE') ?: ''),
+            (string) (getenv('DB_USERNAME') ?: 'root'),
+            (string) (getenv('DB_PASSWORD') ?: ''),
+        );
     }
 }

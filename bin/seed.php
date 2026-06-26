@@ -3,9 +3,9 @@
 
 declare(strict_types=1);
 
-use App\Config;
 use App\Database;
 use App\ProductSeeder;
+use Symfony\Component\Dotenv\Dotenv;
 use Symfony\Component\HttpClient\HttpClient;
 
 /*
@@ -23,10 +23,12 @@ $root = dirname(__DIR__);
 $args = array_slice($argv, 1);
 $limit = isset($args[0]) && ctype_digit($args[0]) ? (int) $args[0] : 100;
 
-$config = Config::fromEnvFile($root . '/.env');
+if (is_file($root . '/.env')) {
+    (new Dotenv())->usePutenv()->load($root . '/.env');
+}
 
 try {
-    $pdo = Database::connect($config);
+    $pdo = Database::fromEnv();
 } catch (Throwable $e) {
     fwrite(STDERR, "Database connection failed: {$e->getMessage()}\n");
     exit(1);
