@@ -34,16 +34,28 @@ cp .env.example .env
 
 ### 2a. Start a database
 
-Any MySQL works. The fastest reproducible option is Docker:
+**Docker is optional — use whatever MySQL/MariaDB you already have** (a local
+install, DBngin, Laravel Herd's bundled MySQL, a remote server, etc.). All the
+API needs is a reachable database and matching `DB_*` values in `.env`. Just
+create an empty database named `istores` (or any name — set `DB_DATABASE` to
+match):
+
+```sql
+CREATE DATABASE istores;
+```
+
+If you'd rather spin one up from scratch, the fastest reproducible option is
+Docker:
 
 ```bash
 docker run --name istores-db -e MYSQL_ALLOW_EMPTY_PASSWORD=yes \
   -e MYSQL_DATABASE=istores -p 3306:3306 -d mysql:8
 ```
 
-This matches the defaults already in `.env.example`
+Either way, the defaults already in `.env.example`
 (`DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_DATABASE=istores`, `DB_USERNAME=root`,
-empty password). If you use a different DB, edit `.env` accordingly.
+empty password) assume a local MySQL on the standard port. Using your own DB,
+different credentials, or a different port? Edit `.env` accordingly.
 
 ### 2b. Set your API token
 
